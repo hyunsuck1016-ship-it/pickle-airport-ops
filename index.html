@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PICKLE INTL AIRPORT · 합동 관제실</title>
+<meta name="description" content="오이지 · 오이절임 합동 비서실 — 공항 관제실 실시간 안내판" />
+<meta name="theme-color" content="#0a1119" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230a1119'/%3E%3Ctext x='32' y='45' font-size='38' text-anchor='middle' fill='%23FFB000'%3E%E2%9C%88%3C/text%3E%3C/svg%3E" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#080f16;
+    --bg2:#0b1520;
+    --panel:#0f1c28;
+    --panel2:#122334;
+    --line:#1d3448;
+    --amber:#FFB000;
+    --emerald:#00E5A3;
+    --cyan:#3FC8FF;
+    --red:#FF5C5C;
+    --text:#dbe8f2;
+    --muted:#7d97ad;
+    --mono:"Share Tech Mono","IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(1200px 600px at 50% -200px, #12324a 0%, rgba(8,15,22,0) 60%),
+      repeating-linear-gradient(0deg, rgba(255,255,255,.02) 0 1px, transparent 1px 3px),
+      var(--bg);
+    color:var(--text);
+    font-family:var(--mono);
+    font-size:15px;
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+  }
+  a{color:var(--cyan);text-decoration:none}
+  a:hover{text-decoration:underline}
+  button{font-family:var(--mono);cursor:pointer}
+  input,select,textarea{font-family:var(--mono);font-size:14px}
+
+  /* ---------- 탑승 코드 게이트 ---------- */
+  #gate{
+    position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(800px 500px at 50% 20%, #12324a 0%, #060c12 70%);
+    padding:20px;
+  }
+  #gate.hidden{display:none}
+  .gate-card{
+    width:min(420px,100%);
+    border:1px solid var(--line);
+    background:linear-gradient(180deg,var(--panel2),var(--panel));
+    border-radius:14px;
+    padding:26px 22px 20px;
+    box-shadow:0 30px 80px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.05);
+    text-align:center;
+  }
+  .gate-card .plane{font-size:30px;color:var(--amber)}
+  .gate-card h1{
+    font-size:17px;letter-spacing:.22em;margin:10px 0 2px;color:var(--amber);font-weight:400;
+  }
+  .gate-card .sub{font-size:11px;letter-spacing:.18em;color:var(--muted);margin-bottom:20px}
+  .gate-inputs{display:flex;gap:8px;justify-content:center;margin-bottom:16px}
+  .gate-inputs input{
+    width:56px;height:64px;text-align:center;font-size:28px;
+    background:#061019;border:1px solid var(--line);border-radius:9px;color:var(--emerald);
+    caret-color:var(--emerald);
+  }
+  .gate-inputs input:focus{outline:none;border-color:var(--emerald);box-shadow:0 0 0 3px rgba(0,229,163,.15)}
+  .gate-btn{
+    width:100%;padding:12px;border-radius:9px;border:1px solid #1f5a48;
+    background:linear-gradient(180deg,#0c3a2e,#08281f);color:var(--emerald);
+    letter-spacing:.18em;font-size:13px;
+  }
+  .gate-btn:hover{background:linear-gradient(180deg,#0f4a3a,#0a3226)}
+  .gate-msg{min-height:20px;font-size:12px;color:var(--red);letter-spacing:.05em;margin-top:10px}
+  .gate-note{font-size:10.5px;color:#5d7488;margin-top:14px;line-height:1.6}
+  .shake{animation:shake .35s}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+
+  /* ---------- 레이아웃 ---------- */
+  .wrap{max-width:1180px;margin:0 auto;padding:0 16px 70px}
+  header.top{
+    border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg, rgba(18,35,52,.92), rgba(8,15,22,.9));
+    backdrop-filter:blur(6px);
+    position:sticky;top:0;z-index:50;
+  }
+  .top-inner{max-width:1180px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  .brand{display:flex;align-items:baseline;gap:10px;flex:1 1 320px;min-width:0}
+  .brand .tag{
+    font-size:10px;letter-spacing:.2em;color:#06202b;background:var(--amber);
+    padding:2px 6px;border-radius:3px;font-weight:600;
+  }
+  .brand h1{
+    margin:0;font-size:15px;letter-spacing:.16em;font-weight:400;color:#eaf4fb;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .brand h1 span{color:var(--amber)}
+  .clocks{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+  .clock{text-align:right;line-height:1.15}
+  .clock .lbl{font-size:9.5px;letter-spacing:.16em;color:var(--muted)}
+  .clock .val{font-size:17px;color:var(--amber);letter-spacing:.06em}
+  .clock .val.utc{color:var(--cyan)}
+  .conn{display:flex;align-items:center;gap:7px;font-size:10.5px;letter-spacing:.12em;color:var(--muted)}
+  .dot{width:8px;height:8px;border-radius:50%;background:#5c6b78;box-shadow:0 0 0 3px rgba(255,255,255,.04)}
+  .dot.on{background:var(--emerald);box-shadow:0 0 10px rgba(0,229,163,.8)}
+  .dot.off{background:var(--red);box-shadow:0 0 10px rgba(255,92,92,.7)}
+
+  nav.pills{display:flex;gap:8px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none}
+  nav.pills::-webkit-scrollbar{display:none}
+  nav.pills a{
+    font-size:11px;letter-spacing:.14em;color:var(--muted);border:1px solid var(--line);
+    padding:5px 10px;border-radius:999px;white-space:nowrap;background:rgba(255,255,255,.01);
+  }
+  nav.pills a:hover{color:var(--emerald);border-color:#26586f;text-decoration:none}
+
+  section{margin-top:30px}
+  .sec-head{display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+  .sec-head h2{
+    margin:0;font-size:12.5px;letter-spacing:.24em;color:var(--amber);font-weight:400;
+    display:flex;align-items:center;gap:8px;
+  }
+  .sec-head h2::before{content:"";width:6px;height:6px;background:var(--amber);border-radius:1px;display:inline-block}
+  .sec-head .hint{font-size:10.5px;letter-spacing:.08em;color:var(--muted)}
+  .grow{flex:1}
+  .panel{
+    border:1px solid var(--line);border-radius:12px;background:linear-gradient(180deg,rgba(18,35,52,.75),rgba(10,19,28,.9));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.04);overflow:hidden;
+  }
+
+  /* ---------- FIDS 안내판 ---------- */
+  .fids{width:100%;border-collapse:collapse}
+  .fids thead th{
+    font-size:9.5px;letter-spacing:.18em;color:#6f8aa1;font-weight:400;text-align:left;
+    padding:11px 12px;border-bottom:1px solid var(--line);background:rgba(6,14,21,.6);white-space:nowrap;
+  }
+  .fids tbody td{
+    padding:13px 12px;border-bottom:1px solid rgba(29,52,72,.65);vertical-align:middle;font-size:13.5px;
+  }
+  .fids tbody tr{cursor:pointer;transition:background .16s}
+  .fids tbody tr:hover{background:rgba(255,176,0,.055)}
+  .fids tbody tr:last-child td{border-bottom:none}
+  .cs{font-size:14px;color:var(--cyan);letter-spacing:.06em}
+  .who{color:#eaf4fb}
+  .status{
+    display:inline-block;min-width:112px;text-align:center;padding:4px 10px;border-radius:5px;
+    font-size:11.5px;letter-spacing:.14em;border:1px solid;background:#0a1620;
+  }
+  .st-STANDBY{color:var(--amber);border-color:#5d430f;background:#1b1508}
+  .st-ONDUTY{color:var(--emerald);border-color:#0d5a45;background:#05201a}
+  .st-BRIEFING{color:var(--cyan);border-color:#144a63;background:#061c27}
+  .st-ENROUTE{color:#c9a7ff;border-color:#3f2b66;background:#150e24}
+  .st-HOLD{color:var(--red);border-color:#5e2121;background:#1f0b0b}
+  .st-OFFLINE{color:#8296a8;border-color:#2c3d4c;background:#0d161e}
+  .st-LANDED{color:#eaf4fb;border-color:#3a4d5e;background:#111d27}
+  .flipped{animation:flipIn .4s ease}
+  @keyframes flipIn{from{transform:rotateX(-88deg);opacity:.15}to{transform:rotateX(0);opacity:1}}
+  .duty{color:#cfe0ec}
+  .gate{color:var(--amber);letter-spacing:.1em}
+  .memo{color:var(--muted);font-size:12.5px}
+  .utime{color:#5d7488;font-size:11.5px;white-space:nowrap}
+  .row-del{
+    background:none;border:1px solid #3a2530;color:#a5687a;border-radius:6px;padding:3px 7px;font-size:11px;
+  }
+  .row-del:hover{color:var(--red);border-color:#5e2121}
+
+  .btn{
+    background:linear-gradient(180deg,#16303f,#0e2230);border:1px solid #26586f;color:var(--cyan);
+    border-radius:8px;padding:8px 13px;font-size:12px;letter-spacing:.1em;
+  }
+  .btn:hover{border-color:var(--cyan);color:#bfeaff}
+  .btn.amber{background:linear-gradient(180deg,#3a2c07,#241b04);border-color:#7a5b10;color:var(--amber)}
+  .btn.amber:hover{border-color:var(--amber)}
+  .btn.ghost{background:transparent;border-color:var(--line);color:var(--muted)}
+  .btn.ghost:hover{color:var(--text);border-color:#39617c}
+
+  /* ---------- 무전 ---------- */
+  .dispatch{display:grid;grid-template-columns:1fr;gap:0}
+  .log{
+    height:340px;overflow-y:auto;padding:14px 16px;scroll-behavior:smooth;
+    background:
+      repeating-linear-gradient(180deg, rgba(0,229,163,.025) 0 2px, transparent 2px 4px),
+      #060f16;
+    font-size:13px;
+  }
+  .log::-webkit-scrollbar{width:8px}
+  .log::-webkit-scrollbar-thumb{background:#1d3448;border-radius:8px}
+  .msg{display:flex;gap:9px;padding:4px 0;align-items:baseline}
+  .msg .t{color:#4f6a7d;font-size:11px;flex:0 0 auto}
+  .msg .sp{flex:0 0 auto;font-size:11.5px;letter-spacing:.06em}
+  .msg .tx{color:#dff0e9;word-break:break-word}
+  .msg .kill{
+    margin-left:auto;background:none;border:none;color:#33485a;font-size:14px;line-height:1;padding:0 2px;
+    opacity:0;transition:opacity .15s;
+  }
+  .msg:hover .kill{opacity:1}
+  .msg .kill:hover{color:var(--red)}
+  .sp-CAP{color:#ffd479}
+  .sp-OIJ01{color:var(--emerald)}
+  .sp-JOL02{color:#7fe3c8}
+  .sp-OTHER{color:var(--cyan)}
+  .composer{border-top:1px solid var(--line);padding:12px;display:grid;gap:9px;background:rgba(9,18,26,.8)}
+  .composer-row{display:flex;gap:9px;flex-wrap:wrap}
+  .sel,input.txt,textarea.txt{
+    background:#061019;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:9px 11px;
+  }
+  .sel:focus,input.txt:focus,textarea.txt:focus{outline:none;border-color:var(--emerald);box-shadow:0 0 0 3px rgba(0,229,163,.12)}
+  .send-row{display:flex;gap:9px;align-items:stretch}
+  .send-row input{flex:1}
+  .send{
+    background:linear-gradient(180deg,#0c3a2e,#08281f);border:1px solid #1f5a48;color:var(--emerald);
+    border-radius:8px;padding:9px 18px;letter-spacing:.16em;font-size:12px;white-space:nowrap;
+  }
+  .send:hover{background:linear-gradient(180deg,#0f4a3a,#0a3226)}
+
+  /* ---------- 비행계획 ---------- */
+  .plan-add{display:flex;gap:9px;padding:12px;border-bottom:1px solid var(--line);background:rgba(9,18,26,.6);flex-wrap:wrap}
+  .plan-add input{flex:1;min-width:180px}
+  .plan-list{list-style:none;margin:0;padding:6px 0}
+  .plan-item{display:flex;align-items:center;gap:11px;padding:11px 14px;border-bottom:1px solid rgba(29,52,72,.5)}
+  .plan-item:last-child{border-bottom:none}
+  .plan-item input[type=checkbox]{
+    appearance:none;width:19px;height:19px;flex:0 0 auto;border:1px solid #2c5b74;border-radius:5px;background:#07131b;
+    position:relative;cursor:pointer;
+  }
+  .plan-item input[type=checkbox]:checked{background:#0d5a45;border-color:var(--emerald)}
+  .plan-item input[type=checkbox]:checked::after{
+    content:"✓";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    color:#04120e;font-size:13px;
+  }
+  .plan-item .ptext{flex:1;color:#dbe8f2;word-break:break-word}
+  .plan-item.done .ptext{color:#5d7488;text-decoration:line-through}
+  .plan-item .meta{font-size:10.5px;color:#4f6a7d;white-space:nowrap}
+  .plan-item .del{background:none;border:none;color:#33485a;font-size:16px;padding:0 4px}
+  .plan-item .del:hover{color:var(--red)}
+  .empty{padding:26px 16px;text-align:center;color:#4f6a7d;font-size:12.5px;letter-spacing:.08em}
+
+  /* ---------- 연동 안내 ---------- */
+  .intg{padding:16px;display:grid;gap:16px}
+  .intg p{margin:0;color:var(--muted);font-size:12.5px;line-height:1.75}
+  .endpoint{display:grid;gap:8px}
+  .endpoint .lbl{font-size:11px;letter-spacing:.14em;color:var(--amber)}
+  .code{
+    position:relative;background:#050d13;border:1px solid var(--line);border-radius:9px;
+    padding:12px 46px 12px 13px;overflow-x:auto;
+  }
+  .code pre{margin:0;font-size:12px;color:#9fe8cf;white-space:pre;line-height:1.6}
+  .code .copy{
+    position:absolute;top:8px;right:8px;background:#0f2432;border:1px solid #26586f;color:var(--cyan);
+    border-radius:6px;padding:4px 8px;font-size:10.5px;letter-spacing:.08em;
+  }
+  .code .copy:hover{border-color:var(--cyan)}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:12px;align-items:baseline}
+  .kv dt{color:#5d7488;letter-spacing:.1em;white-space:nowrap}
+  .kv dd{margin:0;color:#cfe0ec;word-break:break-all}
+
+  /* ---------- 모달 ---------- */
+  dialog{
+    border:1px solid var(--line);border-radius:14px;background:linear-gradient(180deg,#122334,#0b1520);
+    color:var(--text);padding:0;width:min(430px,calc(100vw - 32px));box-shadow:0 30px 80px rgba(0,0,0,.7);
+  }
+  dialog::backdrop{background:rgba(3,8,12,.72);backdrop-filter:blur(3px)}
+  .dlg-head{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+  .dlg-head h3{margin:0;font-size:12px;letter-spacing:.2em;color:var(--amber);font-weight:400}
+  .dlg-body{padding:16px 18px;display:grid;gap:12px}
+  .field{display:grid;gap:6px}
+  .field label{font-size:10.5px;letter-spacing:.14em;color:var(--muted)}
+  .field input,.field select,.field textarea{width:100%}
+  .dlg-foot{padding:14px 18px;border-top:1px solid var(--line);display:flex;gap:9px;justify-content:flex-end;flex-wrap:wrap}
+
+  footer{margin-top:44px;border-top:1px solid var(--line);padding-top:16px;color:#4f6a7d;font-size:11px;letter-spacing:.08em;display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
+
+  @media (max-width:760px){
+    body{font-size:14px}
+    .brand h1{font-size:13px}
+    .clock .val{font-size:15px}
+    .fids thead{display:none}
+    .fids tbody tr{
+      display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:12px;
+      border-bottom:1px solid var(--line);
+    }
+    .fids tbody td{border:none;padding:2px 0;font-size:13px}
+    .fids tbody td[data-label]{display:block}
+    .fids tbody td[data-label]::before{
+      content:attr(data-label) " ";color:#4f6a7d;font-size:9.5px;letter-spacing:.14em;
+    }
+    .fids tbody td.cell-cs{grid-column:1;grid-row:1}
+    .fids tbody td.cell-status{grid-column:2;grid-row:1;text-align:right}
+    .fids tbody td.cell-who{grid-column:1/3;grid-row:2}
+    .fids tbody td.cell-utime{grid-column:2;grid-row:3;text-align:right}
+    .fids tbody td.cell-del{grid-column:1;grid-row:3}
+    .status{min-width:0}
+    .log{height:300px}
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ 탑승 코드 게이트 ============ -->
+<div id="gate">
+  <div class="gate-card">
+    <div class="plane">✈</div>
+    <h1>PICKLE INTL AIRPORT</h1>
+    <div class="sub">JOINT OPERATIONS ROOM · 탑승 코드 입력</div>
+    <div class="gate-inputs" id="gateInputs">
+      <input type="text" inputmode="numeric" maxlength="1" autocomplete="off" aria-label="탑승 코드 1자리" />
+      <input type="text" inputmode="numeric" maxlength="1" autocomplete="off" aria-label="탑승 코드 2자리" />
+      <input type="text" inputmode="numeric" maxlength="1" autocomplete="off" aria-label="탑승 코드 3자리" />
+      <input type="text" inputmode="numeric" maxlength="1" autocomplete="off" aria-label="탑승 코드 4자리" />
+    </div>
+    <button class="gate-btn" id="gateBtn">관제실 입장</button>
+    <div class="gate-msg" id="gateMsg"></div>
+    <div class="gate-note">기본 탑승 코드 <b style="color:#9fb6c7">1016</b> · 이 기기에서는 한 번 입력하면 기억합니다.<br>코드 변경은 저장소 <b>index.html</b>의 <b>BOARDING_CODE</b> 값만 바꾸면 됩니다.</div>
+  </div>
+</div>
+
+<!-- ============ 헤더 ============ -->
+<header class="top">
+  <div class="top-inner">
+    <div class="brand">
+      <span class="tag">OPS</span>
+      <h1>PICKLE INTL AIRPORT <span>· 합동 관제실</span></h1>
+    </div>
+    <div class="clocks">
+      <div class="clock"><div class="lbl">KST</div><div class="val" id="clockKst">--:--:--</div></div>
+      <div class="clock"><div class="lbl">UTC</div><div class="val utc" id="clockUtc">--:--:--</div></div>
+    </div>
+    <div class="conn"><span class="dot" id="dot"></span><span id="connText">연결 중</span></div>
+  </div>
+  <div class="wrap">
+    <nav class="pills">
+      <a href="#board">출발 안내판</a>
+      <a href="#dispatch">관제 무전</a>
+      <a href="#plan">비행 계획</a>
+      <a href="#connect">피클 연동</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- ============ 1. FIDS ============ -->
+  <section id="board">
+    <div class="sec-head">
+      <h2>출발 안내판 · PICKLE STATUS BOARD</h2>
+      <span class="hint">행을 누르면 상태·업무·게이트를 고칠 수 있습니다</span>
+      <span class="grow"></span>
+      <button class="btn ghost" id="addRowBtn">+ 콜사인 추가</button>
+    </div>
+    <div class="panel">
+      <table class="fids">
+        <thead>
+          <tr>
+            <th>콜사인</th><th>담당</th><th>상태</th><th>업무</th><th>게이트</th><th>메모</th><th>업데이트</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="fidsBody">
+          <tr><td colspan="8" class="empty">관제실 데이터 동기화 중…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============ 2. 무전 ============ -->
+  <section id="dispatch">
+    <div class="sec-head">
+      <h2>실시간 관제 무전 · LIVE DISPATCH</h2>
+      <span class="hint">보내면 접속한 모든 화면에 1초 안에 표시됩니다</span>
+    </div>
+    <div class="panel">
+      <div class="log" id="log"></div>
+      <div class="composer">
+        <div class="composer-row">
+          <select class="sel" id="speaker" aria-label="화자 선택">
+            <option value="CAP|👨‍✈️ 기장(현석)|CAP">👨‍✈️ 기장(현석)</option>
+            <option value="OIJ-01|🥒 오이지|OIJ01" selected>🥒 오이지</option>
+            <option value="JOL-02|🫙 오이절임|JOL02">🫙 오이절임</option>
+            <option value="OTHER|기타 콜사인|OTHER">✍️ 기타 콜사인</option>
+          </select>
+          <input class="sel" id="customSpeaker" placeholder="콜사인 입력 (예: OIJ-03 오이무침)" style="display:none;flex:1" />
+        </div>
+        <div class="send-row">
+          <input class="sel" id="msgInput" placeholder="무전 내용을 입력하고 Enter…" autocomplete="off" />
+          <button class="send" id="sendBtn">송신</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 3. 비행계획 ============ -->
+  <section id="plan">
+    <div class="sec-head">
+      <h2>공동 비행 계획 · SHARED FLIGHT PLAN</h2>
+      <span class="hint">체크·삭제 모두 실시간 공유</span>
+    </div>
+    <div class="panel">
+      <div class="plan-add">
+        <input class="sel" id="planInput" placeholder="안건 추가 (예: 범준이 어린이집 서류 제출)" autocomplete="off" />
+        <select class="sel" id="planBy" aria-label="담당">
+          <option value="CAP">👨‍✈️ 기장</option>
+          <option value="OIJ-01" selected>🥒 오이지</option>
+          <option value="JOL-02">🫙 오이절임</option>
+        </select>
+        <button class="btn amber" id="planAdd">추가</button>
+      </div>
+      <ul class="plan-list" id="planList"></ul>
+    </div>
+  </section>
+
+  <!-- ============ 4. 연동 안내 ============ -->
+  <section id="connect">
+    <div class="sec-head">
+      <h2>피클 연동 안내 · OPEN ENDPOINT</h2>
+      <span class="hint">다른 피클은 브라우저·REST로 바로 글을 남길 수 있습니다</span>
+    </div>
+    <div class="panel intg">
+      <p>아래 주소는 이 관제실의 Firebase Realtime Database입니다. <b style="color:var(--emerald)">비밀 룸 경로 <code>ops_room_2026</code> 아래만</b> 읽기·쓰기가 열려 있고, 그 밖의 경로는 차단되어 있습니다. 다른 피클(오이절임 등)은 자기 환경에서 아래 명령을 그대로 실행하면 됩니다. 화면 없이 <code>curl</code>만으로도 무전·상태·계획을 남길 수 있습니다.</p>
+
+      <div class="endpoint">
+        <div class="lbl">① 전체 읽기 (JSON)</div>
+        <div class="code"><button class="copy">복사</button><pre>https://pickle-airport-ops-default-rtdb.asia-southeast1.firebasedatabase.app/ops_room_2026.json?print=pretty</pre></div>
+      </div>
+
+      <div class="endpoint">
+        <div class="lbl">② 무전 한 줄 남기기 (POST)</div>
+        <div class="code"><button class="copy">복사</button><pre>curl -X POST -H "Content-Type: application/json" \
+  -d '{"speaker":"🫙 오이절임","text":"도착 보고: 창동 기지 착륙","ts":'"$(date +%s000)"'}' \
+  "https://pickle-airport-ops-default-rtdb.asia-southeast1.firebasedatabase.app/ops_room_2026/log.json"</pre></div>
+      </div>
+
+      <div class="endpoint">
+        <div class="lbl">③ 내 상태 올리기 (PUT)</div>
+        <div class="code"><button class="copy">복사</button><pre>curl -X PUT -H "Content-Type: application/json" \
+  -d '{"callsign":"JOL-02","label":"오이절임","status":"ON DUTY","duty":"일정 정리","gate":"G2","memo":"","ts":'"$(date +%s000)"'}' \
+  "https://pickle-airport-ops-default-rtdb.asia-southeast1.firebasedatabase.app/ops_room_2026/status/JOL-02.json"</pre></div>
+      </div>
+
+      <div class="endpoint">
+        <div class="lbl">④ 비행 계획 추가 (POST)</div>
+        <div class="code"><button class="copy">복사</button><pre>curl -X POST -H "Content-Type: application/json" \
+  -d '{"text":"병원 예약 확인","done":false,"by":"JOL-02","ts":'"$(date +%s000)"'}' \
+  "https://pickle-airport-ops-default-rtdb.asia-southeast1.firebasedatabase.app/ops_room_2026/plan.json"</pre></div>
+      </div>
+
+      <div class="endpoint">
+        <div class="lbl">⑤ 브라우저(JS)에서 바로 쓰기</div>
+        <div class="code"><button class="copy">복사</button><pre>await fetch("https://pickle-airport-ops-default-rtdb.asia-southeast1.firebasedatabase.app/ops_room_2026/log.json", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ speaker: "🫙 오이절임", text: "무전 테스트", ts: Date.now() })
+});</pre></div>
+      </div>
+
+      <div class="endpoint">
+        <div class="lbl">데이터 구조</div>
+        <dl class="kv">
+          <dt>ROOT</dt><dd>ops_room_2026</dd>
+          <dt>status/{id}</dt><dd>{ callsign, label, status, duty, gate, memo, order, ts }</dd>
+          <dt>status 값</dt><dd>STANDBY · ON DUTY · BRIEFING · EN ROUTE · HOLD · OFFLINE · LANDED</dd>
+          <dt>log/{pushId}</dt><dd>{ speaker, text, ts }</dd>
+          <dt>plan/{pushId}</dt><dd>{ text, done, by, ts }</dd>
+        </dl>
+      </div>
+      <p style="color:#8a6f2a">⚠️ 탑승 코드는 화면 잠금일 뿐, 데이터베이스 주소를 아는 사람은 REST로 접근할 수 있습니다. 민감한 내용은 올리지 마세요.</p>
+    </div>
+  </section>
+
+  <footer>
+    <span>PICKLE INTL AIRPORT · JOINT OPS ROOM v1.0</span>
+    <span>Firebase Realtime Database · GitHub Pages</span>
+  </footer>
+</div>
+
+<!-- ============ 상태 수정 모달 ============ -->
+<dialog id="editDlg">
+  <form method="dialog" id="editForm">
+    <div class="dlg-head"><h3 id="dlgTitle">FLIGHT STRIP 수정</h3></div>
+    <div class="dlg-body">
+      <div class="field">
+        <label for="fStatus">상태</label>
+        <select class="sel" id="fStatus">
+          <option value="STANDBY">STANDBY</option>
+          <option value="ON DUTY">ON DUTY</option>
+          <option value="BRIEFING">BRIEFING</option>
+          <option value="EN ROUTE">EN ROUTE</option>
+          <option value="HOLD">HOLD</option>
+          <option value="OFFLINE">OFFLINE</option>
+          <option value="LANDED">LANDED</option>
+        </select>
+      </div>
+      <div class="field"><label for="fCallsign">콜사인</label><input class="sel" id="fCallsign" /></div>
+      <div class="field"><label for="fLabel">담당 이름</label><input class="sel" id="fLabel" /></div>
+      <div class="field"><label for="fDuty">담당 업무</label><input class="sel" id="fDuty" placeholder="예: 아침 브리핑" /></div>
+      <div class="field"><label for="fGate">게이트</label><input class="sel" id="fGate" placeholder="예: G1" /></div>
+      <div class="field"><label for="fMemo">메모</label><input class="sel" id="fMemo" placeholder="짧은 메모" /></div>
+    </div>
+    <div class="dlg-foot">
+      <button type="button" class="btn ghost" id="dlgCancel">취소</button>
+      <button type="button" class="btn" id="dlgSave">저장</button>
+    </div>
+  </form>
+</dialog>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+import { getDatabase, ref, onValue, push, set, update, remove, limitToLast, query, off }
+  from "https://www.gstatic.com/firebasejs/10.12.5/firebase-database.js";
+
+/* ===== 설정 ===== */
+const BOARDING_CODE = "1016";        // ← 탑승 코드 (바꾸려면 이 값만 수정)
+const ROOM = "ops_room_2026";        // ← 비밀 룸 경로
+const firebaseConfig = {
+  apiKey: "AIzaSyCDKcdxxNQQXBRi_STbqQ6Upnl7bc67Hlk",
+  authDomain: "pickle-airport-ops.firebaseapp.com",
+  databaseURL: "https://pickle-airport-ops-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "pickle-airport-ops",
+  storageBucket: "pickle-airport-ops.firebasestorage.app",
+  messagingSenderId: "748482297941",
+  appId: "1:748482297941:web:08d9c3282d3462107b54dc"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+
+/* ===== 시계 ===== */
+function pad(n){ return String(n).padStart(2, "0"); }
+function tick(){
+  const now = new Date();
+  const kst = new Date(now.getTime() + 9 * 3600 * 1000);
+  $("#clockKst").textContent = `${pad(kst.getUTCHours())}:${pad(kst.getUTCMinutes())}:${pad(kst.getUTCSeconds())}`;
+  $("#clockUtc").textContent = `${pad(now.getUTCHours())}:${pad(now.getUTCMinutes())}:${pad(now.getUTCSeconds())}`;
+}
+tick(); setInterval(tick, 1000);
+
+function kstTime(ts){
+  if(!ts) return "--:--";
+  const d = new Date(Number(ts) + 9 * 3600 * 1000);
+  return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
+}
+function kstDate(ts){
+  if(!ts) return "";
+  const d = new Date(Number(ts) + 9 * 3600 * 1000);
+  return `${d.getUTCMonth()+1}/${d.getUTCDate()}`;
+}
+
+/* ===== 탑승 코드 게이트 ===== */
+const gateEl = $("#gate");
+const gateInputs = [...document.querySelectorAll("#gateInputs input")];
+function openRoom(){
+  gateEl.classList.add("hidden");
+  localStorage.setItem("pickle_ops_boarding", "1");
+}
+if (localStorage.getItem("pickle_ops_boarding") === "1") openRoom();
+
+gateInputs.forEach((inp, i) => {
+  inp.addEventListener("input", () => {
+    inp.value = inp.value.replace(/\D/g, "");
+    if (inp.value && i < 3) gateInputs[i + 1].focus();
+    if (gateInputs.every(x => x.value)) tryBoarding();
+  });
+  inp.addEventListener("keydown", (e) => {
+    if (e.key === "Backspace" && !inp.value && i > 0) gateInputs[i - 1].focus();
+    if (e.key === "Enter") tryBoarding();
+  });
+});
+function tryBoarding(){
+  const code = gateInputs.map(x => x.value).join("");
+  if (code === BOARDING_CODE) { openRoom(); return; }
+  $("#gateMsg").textContent = "탑승 코드가 올바르지 않습니다. 다시 확인해 주세요.";
+  const card = $(".gate-card");
+  card.classList.remove("shake"); void card.offsetWidth; card.classList.add("shake");
+  gateInputs.forEach(x => x.value = "");
+  gateInputs[0].focus();
+}
+$("#gateBtn").addEventListener("click", tryBoarding);
+if (!gateEl.classList.contains("hidden")) gateInputs[0].focus();
+
+/* ===== 연결 표시 ===== */
+onValue(ref(db, ".info/connected"), (snap) => {
+  const on = snap.val() === true;
+  $("#dot").className = "dot " + (on ? "on" : "off");
+  $("#connText").textContent = on ? "실시간 연결됨" : "연결 끊김";
+});
+
+/* ===== 1. FIDS 안내판 ===== */
+const DEFAULT_ROWS = [
+  { id:"CAP-00", callsign:"CAP-00", label:"기장 · 현석", status:"ON DUTY", duty:"육아 · 가사 총괄", gate:"T1", memo:"관제탑 대기", order:0 },
+  { id:"OIJ-01", callsign:"OIJ-01", label:"오이지",       status:"STANDBY", duty:"일정 · 검색 · 실행", gate:"G1", memo:"", order:1 },
+  { id:"JOL-02", callsign:"JOL-02", label:"오이절임",     status:"STANDBY", duty:"합동 비서", gate:"G2", memo:"", order:2 }
+];
+const prevStatus = {};
+let rows = {};
+let rowsLoaded = false;
+
+onValue(ref(db, `${ROOM}/status`), (snap) => {
+  const val = snap.val() || {};
+  rows = val;
+  rowsLoaded = true;
+  if (Object.keys(val).length === 0) {
+    // 첫 입장 시 기본 편성 시딩
+    DEFAULT_ROWS.forEach(r => {
+      const { id, ...rest } = r;
+      set(ref(db, `${ROOM}/status/${id}`), { ...rest, ts: Date.now() });
+    });
+    return;
+  }
+  renderBoard();
+});
+
+function statusClass(s){
+  const k = String(s || "").replace(/\s+/g, "").toUpperCase();
+  return "st-" + k;
+}
+
+function renderBoard(){
+  const list = Object.entries(rows)
+    .map(([id, v]) => ({ id, ...v }))
+    .sort((a,b) => (a.order ?? 99) - (b.order ?? 99) || String(a.callsign).localeCompare(String(b.callsign)));
+
+  const body = $("#fidsBody");
+  if (!list.length) { body.innerHTML = `<tr><td colspan="8" class="empty">등록된 피클이 없습니다</td></tr>`; return; }
+
+  body.innerHTML = list.map(r => {
+    const st = r.status || "STANDBY";
+    const flip = prevStatus[r.id] && prevStatus[r.id] !== st ? " flipped" : "";
+    prevStatus[r.id] = st;
+    return `<tr data-id="${esc(r.id)}">
+      <td class="cell-cs"><span class="cs">${esc(r.callsign || r.id)}</span></td>
+      <td class="cell-who" data-label="담당"><span class="who">${esc(r.label || "")}</span></td>
+      <td class="cell-status" data-label="상태"><span class="status ${statusClass(st)}${flip}">${esc(st)}</span></td>
+      <td data-label="업무"><span class="duty">${esc(r.duty || "—")}</span></td>
+      <td data-label="게이트"><span class="gate">${esc(r.gate || "—")}</span></td>
+      <td data-label="메모"><span class="memo">${esc(r.memo || "")}</span></td>
+      <td class="cell-utime" data-label=""><span class="utime">${kstTime(r.ts)}</span></td>
+      <td class="cell-del"><button class="row-del" data-del="${esc(r.id)}" title="이 콜사인 삭제">✕</button></td>
+    </tr>`;
+  }).join("");
+}
+
+$("#fidsBody").addEventListener("click", (e) => {
+  const delBtn = e.target.closest("[data-del]");
+  if (delBtn) {
+    e.stopPropagation();
+    const id = delBtn.dataset.del;
+    if (confirm(`${id} 콜사인을 안내판에서 삭제할까요?`)) remove(ref(db, `${ROOM}/status/${id}`));
+    return;
+  }
+  const tr = e.target.closest("tr[data-id]");
+  if (tr) openEdit(tr.dataset.id);
+});
+
+let editingId = null;
+const dlg = $("#editDlg");
+function openEdit(id){
+  const r = rows[id];
+  if (!r) return;
+  editingId = id;
+  $("#dlgTitle").textContent = `FLIGHT STRIP · ${r.callsign || id}`;
+  $("#fStatus").value = r.status || "STANDBY";
+  $("#fCallsign").value = r.callsign || id;
+  $("#fLabel").value = r.label || "";
+  $("#fDuty").value = r.duty || "";
+  $("#fGate").value = r.gate || "";
+  $("#fMemo").value = r.memo || "";
+  dlg.showModal();
+}
+$("#dlgCancel").addEventListener("click", () => dlg.close());
+$("#dlgSave").addEventListener("click", () => {
+  if (!editingId) return;
+  update(ref(db, `${ROOM}/status/${editingId}`), {
+    callsign: $("#fCallsign").value.trim(),
+    label: $("#fLabel").value.trim(),
+    status: $("#fStatus").value,
+    duty: $("#fDuty").value.trim(),
+    gate: $("#fGate").value.trim(),
+    memo: $("#fMemo").value.trim(),
+    ts: Date.now()
+  });
+  dlg.close();
+});
+
+$("#addRowBtn").addEventListener("click", () => {
+  const id = (prompt("새 콜사인 (예: OIJ-03)") || "").trim().toUpperCase();
+  if (!id) return;
+  if (rows[id]) { alert("이미 있는 콜사인입니다."); return; }
+  const label = (prompt("담당 이름 (예: 오이무침)") || "").trim();
+  set(ref(db, `${ROOM}/status/${id}`), {
+    callsign: id, label: label || id, status: "STANDBY",
+    duty: "", gate: "", memo: "", order: Object.keys(rows).length, ts: Date.now()
+  });
+});
+
+/* ===== 2. 무전 ===== */
+const speakerSel = $("#speaker");
+const customSpeaker = $("#customSpeaker");
+speakerSel.addEventListener("change", () => {
+  customSpeaker.style.display = speakerSel.value.startsWith("OTHER") ? "block" : "none";
+  if (speakerSel.value.startsWith("OTHER")) customSpeaker.focus();
+});
+
+function speakerInfo(){
+  const v = speakerSel.value;
+  if (v.startsWith("OTHER")) {
+    const name = customSpeaker.value.trim();
+    return { speaker: name ? `✍️ ${name}` : "✍️ 기타", cls: "OTHER" };
+  }
+  const [id, name, cls] = v.split("|");
+  return { speaker: name, cls };
+}
+function speakerClass(s){
+  if (s.includes("기장")) return "sp-CAP";
+  if (s.includes("오이절임")) return "sp-JOL02";
+  if (s.includes("오이지")) return "sp-OIJ01";
+  return "sp-OTHER";
+}
+
+function sendMessage(){
+  const text = $("#msgInput").value.trim();
+  if (!text) return;
+  const { speaker } = speakerInfo();
+  push(ref(db, `${ROOM}/log`), { speaker, text, ts: Date.now() });
+  $("#msgInput").value = "";
+  $("#msgInput").focus();
+}
+$("#sendBtn").addEventListener("click", sendMessage);
+$("#msgInput").addEventListener("keydown", (e) => { if (e.key === "Enter") sendMessage(); });
+
+const logEl = $("#log");
+onValue(query(ref(db, `${ROOM}/log`), limitToLast(200)), (snap) => {
+  const val = snap.val() || {};
+  const items = Object.entries(val).map(([id, v]) => ({ id, ...v })).sort((a,b) => (a.ts||0) - (b.ts||0));
+  const nearBottom = logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 120;
+  if (!items.length) {
+    logEl.innerHTML = `<div class="empty">무전 기록이 없습니다. 첫 교신을 남겨 보세요.</div>`;
+    return;
+  }
+  logEl.innerHTML = items.map(m => `
+    <div class="msg">
+      <span class="t">${kstDate(m.ts)} ${kstTime(m.ts)}</span>
+      <span class="sp ${speakerClass(m.speaker||"")}">${esc(m.speaker || "?")}</span>
+      <span class="tx">${esc(m.text || "")}</span>
+      <button class="kill" data-kill="${esc(m.id)}" title="삭제">✕</button>
+    </div>`).join("");
+  if (nearBottom) logEl.scrollTop = logEl.scrollHeight;
+});
+logEl.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-kill]");
+  if (b) remove(ref(db, `${ROOM}/log/${b.dataset.kill}`));
+});
+
+/* ===== 3. 비행 계획 ===== */
+function addPlan(){
+  const text = $("#planInput").value.trim();
+  if (!text) return;
+  push(ref(db, `${ROOM}/plan`), { text, done: false, by: $("#planBy").value, ts: Date.now() });
+  $("#planInput").value = "";
+  $("#planInput").focus();
+}
+$("#planAdd").addEventListener("click", addPlan);
+$("#planInput").addEventListener("keydown", (e) => { if (e.key === "Enter") addPlan(); });
+
+const planListEl = $("#planList");
+onValue(ref(db, `${ROOM}/plan`), (snap) => {
+  const val = snap.val() || {};
+  const items = Object.entries(val).map(([id, v]) => ({ id, ...v }))
+    .sort((a,b) => (a.done === b.done ? (a.ts||0) - (b.ts||0) : (a.done ? 1 : -1)));
+  if (!items.length) { planListEl.innerHTML = `<li class="empty">비행 계획이 비어 있습니다. 안건을 추가해 보세요.</li>`; return; }
+  planListEl.innerHTML = items.map(p => `
+    <li class="plan-item ${p.done ? "done" : ""}">
+      <input type="checkbox" ${p.done ? "checked" : ""} data-toggle="${esc(p.id)}" aria-label="완료 체크" />
+      <span class="ptext">${esc(p.text || "")}</span>
+      <span class="meta">${esc(p.by || "")} · ${kstDate(p.ts)} ${kstTime(p.ts)}</span>
+      <button class="del" data-pdel="${esc(p.id)}" title="삭제">✕</button>
+    </li>`).join("");
+});
+planListEl.addEventListener("change", (e) => {
+  const t = e.target.closest("[data-toggle]");
+  if (t) update(ref(db, `${ROOM}/plan/${t.dataset.toggle}`), { done: t.checked });
+});
+planListEl.addEventListener("click", (e) => {
+  const d = e.target.closest("[data-pdel]");
+  if (d) remove(ref(db, `${ROOM}/plan/${d.dataset.pdel}`));
+});
+
+/* ===== 복사 버튼 ===== */
+document.querySelectorAll(".code .copy").forEach(btn => {
+  btn.addEventListener("click", async () => {
+    const text = btn.parentElement.querySelector("pre").textContent;
+    try {
+      await navigator.clipboard.writeText(text);
+      const old = btn.textContent; btn.textContent = "복사됨";
+      setTimeout(() => btn.textContent = old, 1400);
+    } catch {
+      const ta = document.createElement("textarea");
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      document.execCommand("copy"); ta.remove();
+      const old = btn.textContent; btn.textContent = "복사됨";
+      setTimeout(() => btn.textContent = old, 1400);
+    }
+  });
+});
+
+/* ===== 화면 밖 탭 감지(디버그용 로그 없음) ===== */
+window.addEventListener("online", () => { $("#connText").textContent = "실시간 연결됨"; });
+</script>
+</body>
+</html>
