@@ -1740,7 +1740,7 @@ function limCur(key){
     note: v.note || ""
   };
 }
-function saveLimit(key, patch, msg){
+function saveLimit(key, patch, msg, opts){
   const cur = limCur(key);
   const pct = Math.max(0, Math.min(100, patch.pct === undefined ? cur.pct : Number(patch.pct)));
   const full = Math.max(0, Math.floor(patch.full === undefined ? cur.full : Number(patch.full)));
@@ -1749,7 +1749,18 @@ function saveLimit(key, patch, msg){
   if(cur.note) payload.note = cur.note;
   limits[key] = { callsign: cur.callsign, label: cur.label, pct, full, half, ts: payload.ts };
   if(cur.note) limits[key].note = cur.note;
-  renderLimits();
+  if(opts && opts.silent){
+    // 슬라이더를 잡고 있는 동안에는 카드를 다시 그리지 않고 ‘예시’ 표시만 지워요
+    const card = document.querySelector(`.lim[data-lim="${key}"]`);
+    if(card){
+      const tag = card.querySelector(".sample-tag");
+      if(tag) tag.remove();
+      const cs = card.querySelector("[data-clearsample]");
+      if(cs) cs.remove();
+    }
+  }else{
+    renderLimits();
+  }
   set(ref(db, `${ROOM}/limits/${key}`), payload)
     .then(() => { if(msg) toast(msg); })
     .catch(() => toast("저장하지 못했어요 · 연결을 확인해 주세요"));
@@ -1793,8 +1804,12 @@ $("#limits").addEventListener("change", (e) => {
   const s = e.target.closest("[data-slider]");
   if(!s) return;
   draggingKey = null;
-  saveLimit(s.dataset.slider, { pct: Number(s.value) });
+  saveLimit(s.dataset.slider, { pct: Number(s.value) }, null, { silent: true });
 });
+["pointerup", "pointercancel"].forEach(ev => $("#limits").addEventListener(ev, () => {
+  // change 이벤트가 오지 않아도 카드가 멈추지 않게 풀어 줘요
+  setTimeout(() => { if(draggingKey){ draggingKey = null; renderLimits(); } }, 1200);
+}));
 
 let editingLimitId = null;
 const limitDlg = $("#limitDlg");
