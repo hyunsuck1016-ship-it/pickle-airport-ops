@@ -1,7 +1,7 @@
 /* 현석 기장님 공항 비서실 — Service Worker
    앱 껍데기(index/manifest/아이콘/맵 이미지)만 캐시하고,
    Firebase 실시간 데이터는 항상 네트워크로 보냅니다. */
-const CACHE = "airport-ops-v2";
+const CACHE = "airport-ops-v2-1";
 const SHELL = [
   "./",
   "./index.html",
