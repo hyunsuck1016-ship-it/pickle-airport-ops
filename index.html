@@ -566,7 +566,7 @@
   .lim-range{flex:1;min-width:0;accent-color:#8B4A1E;height:34px;padding:0;background:transparent;border:none}
   .tk-row{display:flex;gap:8px;margin-top:4px}
   .tks{flex:1;display:flex;align-items:center;gap:4px;background:#FFFBF3;border:1px solid #F5EADB;border-radius:12px;padding:5px 7px}
-  .tks .nm{font-size:9.5px;font-weight:800;color:#A08D79;flex:1;white-space:nowrap;letter-spacing:-.02em}
+  .tks .nm{font-size:9.5px;font-weight:800;color:#A08D79;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.02em}
   .tks b{font-size:13px;font-weight:900;color:#7B3F17;min-width:13px;text-align:center;font-variant-numeric:tabular-nums}
   .step.sm{width:28px;height:28px;font-size:12px;border-radius:9px;border-color:#EFDFC9;background:#fff}
   .lim-foot .lnk{color:#9A6A3A;font-weight:800;font-size:10.5px;text-decoration:underline;text-underline-offset:2px}
@@ -1112,7 +1112,7 @@ function renderDash(){
   const hs = $("#heroSub");
   if(hs){
     const parts = [];
-    if(logItems.length) parts.push(`최근 무전 ${kstShort(logItems[logItems.length - 1].ts)}`);
+    parts.push(logItems.length ? `최근 무전 ${kstShort(logItems[logItems.length - 1].ts)}` : "최근 무전 없음");
     parts.push(remain.length ? `남은 계획 ${remain.length}개` : "남은 계획 없음");
     hs.textContent = parts.join(" · ");
   }
