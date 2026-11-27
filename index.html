@@ -541,8 +541,16 @@
 
   footer{padding:20px 16px 26px;text-align:center;font-size:10px;color:#C0AD98;line-height:1.7}
 
+  @media (max-width:420px){
+    .hd{gap:9px}
+    .brand-logo{width:40px;height:40px;font-size:20px}
+    .brand-text h1{font-size:15px;letter-spacing:-.04em}
+    .brand-sub{font-size:10.5px}
+    .pill-live{font-size:10px;padding:5px 8px;gap:4px}
+    .pill-live .dot{width:7px;height:7px}
+  }
   @media (max-width:380px){
-    .brand-text h1{font-size:15.5px}
+    .brand-text h1{font-size:14.5px}
     .tab{font-size:11.5px;padding:8px 2px}
     .hero h2{font-size:18px}
     .reset-card .rq b{font-size:13.5px}
@@ -637,10 +645,7 @@
         </div>
         <button class="x" id="tipClose" aria-label="안내 닫기">✕</button>
       </div>
-
-      <footer>공항 비서실 v2.0 · Firebase 실시간 동기화<br />현석 기장님 · 오이지 · 오이절임</footer>
     </section>
-
     <!-- ============ 2. 관제실 ============ -->
     <section class="pane" id="pane-chat">
       <div class="pane-head">
@@ -817,6 +822,7 @@ memo              { text, by, ts }</pre></div>
       </div>
     </section>
   </main>
+  <footer>공항 비서실 v2.0 · Firebase 실시간 동기화<br />현석 기장님 · 오이지 · 오이절임</footer>
 </div>
 
 <!-- ============ 비서 상태 수정 ============ -->
@@ -1518,6 +1524,7 @@ $("#lSave").addEventListener("click", () => {
     pct: Math.max(0, Math.min(100, Number($("#lPct").value) || 0)),
     full: Math.max(0, Number($("#lFull").value) || 0),
     half: Math.max(0, Number($("#lHalf").value) || 0),
+    sample: null,
     ts: Date.now()
   };
   const note = $("#lNote").value.trim();
