@@ -678,7 +678,7 @@
     <section class="pane active" id="pane-map">
       <div class="hero">
         <span class="hero-kicker">✈️ 현석 기장님 비서실 본부</span>
-        <h2 id="heroTitle">기장님, 비서 2명이 대기 중이에요</h2>
+        <h2 id="heroTitle">기장님, 비서 2명이 함께 있어요</h2>
         <p id="heroSub">구역을 눌러 들어가 보세요. 구역마다 비서들이 일하고 있어요.</p>
       </div>
 
@@ -1374,7 +1374,7 @@ function renderMap(){
   const heroes = pickles.length ? pickles : list;
 
   $("#heroTitle").textContent = heroes.length
-    ? `기장님, 비서 ${heroes.length}명이 대기 중이에요`
+    ? `기장님, 비서 ${heroes.length}명이 함께 있어요`
     : "기장님, 비서실이 조용해요";
 
   const active = list.filter(isActive);
@@ -1800,16 +1800,28 @@ $("#limits").addEventListener("input", (e) => {
     if(spans.length === 2){ spans[0].textContent = `사용 ${v}%`; spans[1].textContent = `남은 한도 ${100 - v}%`; }
   }
 });
+let renderHold = null;
+function holdLimitRender(){
+  clearTimeout(renderHold);
+  renderHold = setTimeout(() => { draggingKey = null; renderLimits(); }, 900);
+}
+$("#limits").addEventListener("pointerdown", (e) => {
+  const s = e.target.closest("[data-slider]");
+  if(s) draggingKey = s.dataset.slider;
+});
+$("#limits").addEventListener("pointerup", (e) => {
+  if(e.target.closest("[data-slider]")) holdLimitRender();
+});
+$("#limits").addEventListener("pointercancel", (e) => {
+  if(e.target.closest("[data-slider]")) holdLimitRender();
+});
 $("#limits").addEventListener("change", (e) => {
   const s = e.target.closest("[data-slider]");
   if(!s) return;
-  draggingKey = null;
+  // 슬라이더를 계속 만지는 동안에는 카드를 다시 그리지 않아 포커스와 손가락이 유지돼요
   saveLimit(s.dataset.slider, { pct: Number(s.value) }, null, { silent: true });
+  holdLimitRender();
 });
-["pointerup", "pointercancel"].forEach(ev => $("#limits").addEventListener(ev, () => {
-  // change 이벤트가 오지 않아도 카드가 멈추지 않게 풀어 줘요
-  setTimeout(() => { if(draggingKey){ draggingKey = null; renderLimits(); } }, 1200);
-}));
 
 let editingLimitId = null;
 const limitDlg = $("#limitDlg");
